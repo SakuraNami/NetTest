@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<!--
+  Website Reachability Diagnostic — single file, no dependencies, no build step.
+  HOW TO USE
+  1) Edit CONFIG.domain below and set it to your domain (e.g. "acme.com").
+  2) Host this file on a static host that is NOT behind Cloudflare
+     (GitHub Pages, Netlify, Vercel, S3, or your own VPS). This matters: if the
+     visitor's ISP blocks Cloudflare, the diagnostic page itself must still load.
+  3) Share the URL with customers. Optional: index.html?d=other-domain.com
+  Everything runs in the visitor's browser. Nothing is uploaded to a server.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Website Reachability Test</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%A1%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --text:#151a20; --muted:#5c6773;
+    --line:#e3e8ee; --accent:#0b63ce; --accent-2:#0a4fa8;
+    --good:#0f7a55; --good-bg:#e6f6ef;
+    --bad:#b42318; --bad-bg:#fdecea;
+    --warn:#9a5b00; --warn-bg:#fff3dd;
+    --idle:#5f6b7a; --idle-bg:#eef1f5;
+    --radius:14px; --shadow:0 1px 2px rgba(16,24,40,.05),0 2px 6px rgba(16,24,40,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1318; --card:#161d24; --text:#e8eef4; --muted:#9aa8b5;
+      --line:#26313b; --accent:#5aa2ff; --accent-2:#8ec0ff;
+      --good:#43d99b; --good-bg:#0e2a20;
+      --bad:#ff8078; --bad-bg:#2e1614;
+      --warn:#f2b544; --warn-bg:#2b2110;
+      --idle:#9aa8b5; --idle-bg:#1e2831;
+      --shadow:none;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1000px;margin:0 auto;padding:22px 16px 48px}
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+  .brand{display:flex;gap:12px;align-items:flex-start}
+  .logo{
+    width:42px;height:42px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;display:grid;place-items:center;font-size:20px;font-weight:700;
+    box-shadow:var(--shadow);
+  }
+  h1{font-size:20px;line-height:1.25;margin:1px 0 3px}
+  .sub{color:var(--muted);font-size:13.5px;margin:0}
+  .header-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .chip{
+    font-size:12.5px;color:var(--muted);background:var(--card);
+    border:1px solid var(--line);border-radius:999px;padding:6px 12px;
+    max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .chip b{color:var(--text);font-weight:600}
+  button{
+    font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);
+    background:var(--card);color:var(--text);padding:9px 15px;font-weight:600;
+    transition:background .15s,border-color .15s,opacity .15s;
+  }
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover:not(:disabled){background:var(--accent-2);border-color:var(--accent-2)}
+  button.ghost{font-weight:500}
+  .banner{
+    background:var(--bad-bg);color:var(--bad);border:1px solid color-mix(in srgb,var(--bad) 30%,transparent);
+    border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13.5px;
+  }
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:18px;margin-bottom:16px;
+  }
+  .card h3{font-size:14px;margin:0 0 14px;letter-spacing:.01em}
+  .card h4{font-size:13.5px;margin:18px 0 8px}
+  .status-card{display:flex;align-items:center;gap:16px}
+  .status-icon{
+    width:52px;height:52px;border-radius:50%;flex:0 0 auto;
+    display:grid;place-items:center;font-size:24px;font-weight:700;
+    background:var(--idle-bg);color:var(--idle);
+  }
+  .status-icon.good{background:var(--good-bg);color:var(--good)}
+  .status-icon.bad{background:var(--bad-bg);color:var(--bad)}
+  .status-icon.warn{background:var(--warn-bg);color:var(--warn)}
+  .status-icon.ready{background:var(--idle-bg);color:var(--accent)}
+  .status-main{flex:1 1 auto;min-width:0}
+  .status-main h2{font-size:18px;margin:0 0 4px;line-height:1.3}
+  .status-main p{margin:0;color:var(--muted);font-size:13.5px}
+  .badge{
+    display:inline-block;font-size:12px;font-weight:700;padding:4px 11px;
+    border-radius:999px;white-space:nowrap;letter-spacing:.01em;
+  }
+  .badge.good{background:var(--good-bg);color:var(--good)}
+  .badge.bad{background:var(--bad-bg);color:var(--bad)}
+  .badge.warn{background:var(--warn-bg);color:var(--warn)}
+  .badge.idle{background:var(--idle-bg);color:var(--idle)}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin:-2px 0 16px}
+  .kv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+  .kv{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .kv .k{font-size:12px;color:var(--muted)}
+  .kv .v{font-size:14.5px;font-weight:600;word-break:break-word}
+  table.checks{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.checks th{
+    text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;
+    color:var(--muted);font-weight:600;padding:0 10px 8px;border-bottom:1px solid var(--line);
+  }
+  table.checks td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.checks tr:last-child td{border-bottom:0}
+  td.num{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .muted{color:var(--muted)}
+  .small{font-size:12.5px}
+  .dns-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .dns-card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}
+  .dns-card h4{margin:0 0 10px;font-size:13px}
+  .dns-row{display:flex;gap:10px;align-items:flex-start;padding:4px 0;font-size:13px}
+  .dns-type{flex:0 0 92px;color:var(--muted);font-size:12px}
+  .dns-val{flex:1 1 auto;min-width:0;word-break:break-word}
+  code.ip{
+    display:inline-block;background:var(--card);border:1px solid var(--line);
+    border-radius:6px;padding:1px 6px;margin:1px 3px 1px 0;font-size:12px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  .bullets{margin:0;padding-left:20px;font-size:13.5px}
+  .bullets li{margin:5px 0}
+  details.advanced summary{
+    cursor:pointer;font-weight:600;font-size:14px;list-style:none;
+    display:flex;align-items:center;gap:8px;
+  }
+  details.advanced summary::-webkit-details-marker{display:none}
+  details.advanced summary::before{content:"▸";color:var(--muted);transition:transform .15s}
+  details.advanced[open] summary::before{transform:rotate(90deg)}
+  pre{
+    background:var(--bg);border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;overflow:auto;font-size:12.5px;line-height:1.6;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    margin:10px 0 12px;white-space:pre;
+  }
+  .spin{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
+  footer p{margin:3px 0}
+  .toast{
+    position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);
+    background:var(--text);color:var(--bg);padding:10px 16px;border-radius:999px;
+    font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:50;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-width:640px){
+    .status-card{flex-wrap:wrap}
+    .status-card .badge{order:3}
+    table.checks{font-size:12.5px}
+    table.checks th:nth-child(3),table.checks td:nth-child(3){display:none}
+  }
+  @media print{
+    body{background:#fff}
+    .actions,button,details.advanced{display:none!important}
+    .card{box-shadow:none;border-color:#ddd;break-inside:avoid}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo">◎</div>
+      <div>
+        <h1 data-i18n="appTitle">Website Reachability Test</h1>
+        <p class="sub" data-i18n="appSubtitle"></p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="chip" id="targetChip"></div>
+      <button id="langBtn" class="ghost" type="button">中文</button>
+    </div>
+  </header>
+
+  <div id="configBanner" class="banner" hidden></div>
+
+  <section class="card status-card" aria-live="polite">
+    <div id="statusIcon" class="status-icon ready">◎</div>
+    <div class="status-main">
+      <h2 id="verdictTitle"></h2>
+      <p id="verdictDesc"></p>
+      <p id="verdictMeta" class="muted small" style="margin-top:4px"></p>
+    </div>
+    <span id="verdictBadge" class="badge idle">—</span>
+  </section>
+
+  <div class="actions">
+    <button id="runBtn" class="primary" type="button" data-i18n="run">Run test</button>
+    <button id="copyBtn" class="ghost" type="button" data-i18n="copy" disabled>Copy report</button>
+    <button id="dlBtn" class="ghost" type="button" data-i18n="download" disabled>Download JSON</button>
+  </div>
+
+  <section class="card">
+    <h3 data-i18n="sectionNetwork"></h3>
+    <div id="networkGrid" class="kv-grid"></div>
+  </section>
+
+  <section class="card">
+    <h3 data-i18n="sectionChecks"></h3>
+    <table class="checks">
+      <thead>
+        <tr>
+          <th data-i18n="colCheck"></th>
+          <th data-i18n="colResult"></th>
+          <th data-i18n="colTime"></th>
+          <th data-i18n="colDetail"></th>
+        </tr>
+      </thead>
+      <tbody id="checksBody"></tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h3 data-i18n="sectionDns"></h3>
+    <div id="dnsGrid" class="dns-grid"></div>
+    <p class="muted small" data-i18n="dnsNote" style="margin:12px 0 0"></p>
+  </section>
+
+  <section class="card" id="reasonsCard" hidden>
+    <h3 data-i18n="sectionWhy"></h3>
+    <ul id="reasonsList" class="bullets"></ul>
+    <h4 data-i18n="sectionNext"></h4>
+    <ul id="nextList" class="bullets"></ul>
+    <p id="supportLine" class="muted small" hidden></p>
+  </section>
+
+  <details class="card advanced">
+    <summary data-i18n="advancedTitle"></summary>
+    <p class="muted small" data-i18n="advancedHint" style="margin:10px 0 0"></p>
+    <pre id="cmds"></pre>
+    <button id="copyCmdsBtn" class="ghost" type="button" data-i18n="copyCmds"></button>
+  </details>
+
+  <footer>
+    <p data-i18n="privacy"></p>
+    <p data-i18n="limitation"></p>
+    <p id="footerLine"></p>
+  </footer>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+<noscript><div class="wrap"><div class="banner">JavaScript is required for this test. / 本检测需要启用 JavaScript。</div></div></noscript>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ------------------------------------------------------------------ *
+   *  CONFIG — change the domain before deploying.
+   * ------------------------------------------------------------------ */
+  var CONFIG = {
+    domain: "example.com",
+    supportEmail: "",          // optional, e.g. "support@yourcompany.com"
+    version: "1.0.0",
+    probeTimeoutMs: 9000,
+    dnsTimeoutMs: 7000,
+    metaTimeoutMs: 6000
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  i18n
+   * ------------------------------------------------------------------ */
+  var I18N = {
+    en: {
+      appTitle: "Website Reachability Test",
+      appSubtitle: "Checks whether this network can reach our website and Cloudflare.",
+      run: "Run test",
+      rerun: "Run again",
+      copy: "Copy report",
+      download: "Download JSON",
+      targetLabel: "Domain: {domain}",
+      notConfigured: "This page has not been configured yet. Set CONFIG.domain in the page, or open it with ?d=your-domain.com.",
+      privacy: "Runs entirely in your browser. The report is not uploaded; it stays on this device. The test contacts public endpoints (Cloudflare, Google, ipinfo.io).",
+      limitation: "Browsers cannot inspect TCP/TLS details or SNI. If a proxy or firewall returns a block page, the test may still show Reachable. Send us the report and a screenshot if the result is unclear.",
+      runningHint: "This takes about 10 seconds. Keep this tab open.",
+      readyDesc: "Click Run test to check whether this network can reach {domain} and Cloudflare.",
+      sectionNetwork: "Your connection",
+      sectionChecks: "Reachability checks",
+      sectionDns: "DNS resolution (public resolvers)",
+      sectionWhy: "Why this result",
+      sectionNext: "What to do next",
+      colCheck: "Check",
+      colResult: "Result",
+      colTime: "Time",
+      colDetail: "Detail",
+      checkMeta: "Cloudflare network info",
+      checkTargetRoot: "Our website (homepage)",
+      checkTargetTrace: "Our website (Cloudflare endpoint)",
+      checkCfWww: "Cloudflare (control)",
+      checkOneOneOneOne: "1.1.1.1 (Cloudflare DNS)",
+      checkGoogle: "Google (general internet)",
+      dnsCloudflare: "Cloudflare DoH (1.1.1.1)",
+      dnsGoogle: "Google DoH (8.8.8.8)",
+      dnsA: "IPv4 (A)",
+      dnsAAAA: "IPv6 (AAAA)",
+      dnsNoAnswer: "No record",
+      dnsFailed: "Query failed",
+      dnsNX: "NXDOMAIN",
+      dnsNote: "These queries use public DNS-over-HTTPS resolvers, not your ISP's DNS. If your ISP's resolver is tampered with, this check may not show it.",
+      statusReady: "Ready to test",
+      statusRunning: "Testing...",
+      resultPass: "OK",
+      resultFail: "Failed",
+      resultTimeout: "Timeout",
+      resultFastFail: "Rejected",
+      resultSkip: "—",
+      resultWarn: "Partial",
+      unknownValue: "Unknown",
+      metaIp: "Your public IP",
+      metaAsn: "Network (ASN)",
+      metaCountry: "Country / city",
+      metaColo: "Cloudflare data center",
+      metaProto: "HTTP protocol",
+      metaSource: "Source",
+      metaStatus: "Status",
+      notTested: "Not tested yet",
+      metaVia: "via {source}",
+      advancedTitle: "Advanced: command-line checks (for IT)",
+      advancedHint: "If you can run commands on Windows, these give more detail. The domain is filled in automatically.",
+      copyCmds: "Copy commands",
+      copied: "Copied",
+      copyFailed: "Copy failed — select and copy manually.",
+      footer: "Diagnostic v{version} · No data is stored on our servers.",
+      ms: "{n} ms",
+      testedAt: "Test finished in {n} s",
+      supportLine: "You can also email the downloaded report to {email}.",
+      probeDetailPass: "HTTP response received",
+      probeDetailWarn: "Reached only via fallback service (not Cloudflare)",
+      probeDetailTimeout: "No response before timeout",
+      probeDetailFastFail: "Connection refused / DNS failed",
+      probeDetailFail: "Network error",
+      r_target_ok: "Our website responded normally.",
+      r_target_timeout: "Our website did not respond before the timeout.",
+      r_target_fail: "Our website could not be reached.",
+      r_cf_ok: "Cloudflare's own endpoints responded normally.",
+      r_cf_fail: "Cloudflare's own endpoints did not respond.",
+      r_cf_prefix: "Cloudflare's main IP ranges failed while 1.1.1.1 responded — a prefix-level block is likely.",
+      r_general_ok: "General internet access works (Google responded).",
+      r_general_fail: "General internet access failed (Google did not respond).",
+      r_dns_ok: "Public DNS resolvers returned addresses for the domain.",
+      r_dns_diff: "Public DNS resolvers returned different addresses.",
+      r_dns_nx: "Public DNS resolvers returned NXDOMAIN (no such domain).",
+      r_dns_fail: "DNS queries could not be completed.",
+      r_cf_doh_fail: "Cloudflare's DNS resolver (1.1.1.1) was unreachable while Google's worked.",
+      r_intermittent: "Results are mixed; the block may be intermittent."
+    },
+    zh: {
+      appTitle: "网站可达性检测",
+      appSubtitle: "检测当前网络能否访问我们的网站和 Cloudflare。",
+      run: "开始检测",
+      rerun: "重新检测",
+      copy: "复制报告",
+      download: "下载 JSON",
+      targetLabel: "域名：{domain}",
+      notConfigured: "本页面尚未配置域名。请在页面里设置 CONFIG.domain，或用 ?d=你的域名 打开本页。",
+      privacy: "本页完全在浏览器中运行，报告不会上传，只保存在本机。检测会访问 Cloudflare、Google、ipinfo.io 等公共端点。",
+      limitation: "浏览器无法查看 TCP/TLS 细节和 SNI。如果代理或防火墙返回了拦截页，检测仍可能显示“可访问”。结果不明确时，请把报告和截图发给我们。",
+      runningHint: "大约需要 10 秒，请保持页面打开。",
+      readyDesc: "点击“开始检测”，检查当前网络能否访问 {domain} 和 Cloudflare。",
+      sectionNetwork: "你的网络",
+      sectionChecks: "可达性检查",
+      sectionDns: "DNS 解析（公共解析器）",
+      sectionWhy: "结果说明",
+      sectionNext: "下一步",
+      colCheck: "检查项",
+      colResult: "结果",
+      colTime: "耗时",
+      colDetail: "详情",
+      checkMeta: "Cloudflare 网络信息",
+      checkTargetRoot: "我们的网站（首页）",
+      checkTargetTrace: "我们的网站（Cloudflare 端点）",
+      checkCfWww: "Cloudflare（对照组）",
+      checkOneOneOneOne: "1.1.1.1（Cloudflare DNS）",
+      checkGoogle: "Google（公网对照组）",
+      dnsCloudflare: "Cloudflare DoH (1.1.1.1)",
+      dnsGoogle: "Google DoH (8.8.8.8)",
+      dnsA: "IPv4 (A)",
+      dnsAAAA: "IPv6 (AAAA)",
+      dnsNoAnswer: "无记录",
+      dnsFailed: "查询失败",
+      dnsNX: "域名不存在 (NXDOMAIN)",
+      dnsNote: "以上使用公共 DNS-over-HTTPS 解析器，不是你 ISP 的 DNS。如果 ISP 的 DNS 被篡改，这里可能看不出来。",
+      statusReady: "准备就绪",
+      statusRunning: "检测中…",
+      resultPass: "正常",
+      resultFail: "失败",
+      resultTimeout: "超时",
+      resultFastFail: "被拒绝",
+      resultSkip: "—",
+      resultWarn: "部分",
+      unknownValue: "未知",
+      metaIp: "你的公网 IP",
+      metaAsn: "网络 (ASN)",
+      metaCountry: "国家 / 城市",
+      metaColo: "Cloudflare 节点",
+      metaProto: "HTTP 协议",
+      metaSource: "来源",
+      metaStatus: "状态",
+      notTested: "尚未检测",
+      metaVia: "经 {source}",
+      advancedTitle: "高级：命令行检测（给 IT 用）",
+      advancedHint: "如果可以运行命令，下面的命令能提供更多细节。域名已自动填好。",
+      copyCmds: "复制命令",
+      copied: "已复制",
+      copyFailed: "复制失败，请手动选择复制。",
+      footer: "诊断工具 v{version} · 我们的服务器不保存任何数据。",
+      ms: "{n} 毫秒",
+      testedAt: "检测耗时 {n} 秒",
+      supportLine: "也可以把下载的报告发到 {email}。",
+      probeDetailPass: "收到 HTTP 响应",
+      probeDetailWarn: "仅通过备用服务连通（非 Cloudflare）",
+      probeDetailTimeout: "超时无响应",
+      probeDetailFastFail: "连接被拒绝 / DNS 失败",
+      probeDetailFail: "网络错误",
+      r_target_ok: "我们的网站有正常响应。",
+      r_target_timeout: "我们的网站在超时前没有响应。",
+      r_target_fail: "我们的网站无法连接。",
+      r_cf_ok: "Cloudflare 自己的端点有正常响应。",
+      r_cf_fail: "Cloudflare 自己的端点没有响应。",
+      r_cf_prefix: "Cloudflare 主要 IP 段失败，但 1.1.1.1 有响应，可能是前缀级封锁。",
+      r_general_ok: "公网访问正常（Google 有响应）。",
+      r_general_fail: "公网访问失败（Google 没有响应）。",
+      r_dns_ok: "公共 DNS 解析器返回了域名地址。",
+      r_dns_diff: "不同公共 DNS 解析器返回的地址不一致。",
+      r_dns_nx: "公共 DNS 解析器返回 NXDOMAIN（域名不存在）。",
+      r_dns_fail: "DNS 查询未能完成。",
+      r_cf_doh_fail: "Cloudflare DNS (1.1.1.1) 不可达，而 Google DNS 正常。",
+      r_intermittent: "结果不一致，可能是间歇性封锁。"
+    }
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  Verdict copy
+   * ------------------------------------------------------------------ */
+  var VERDICTS = {
+    en: {
+      ok_reachable: {
+        title: "Your network can reach the website",
+        desc: "All key checks succeeded from this connection. If the site still fails for you, the problem is likely intermittent or time-specific.",
+        badge: "Reachable",
+        next: [
+          "If the site fails again, run the test at that moment.",
+          "If it keeps failing, send this report to our support team."
+        ]
+      },
+      blocked_cdn: {
+        title: "Cloudflare is unreachable from this network",
+        desc: "Your internet works, but the Cloudflare network that serves our site cannot be reached. This usually means your ISP or network is filtering Cloudflare's IP ranges — not a problem with your device.",
+        badge: "CDN blocked",
+        next: [
+          "Run the test again on mobile data (phone hotspot) to compare.",
+          "Send this report to our support team — it has the evidence your ISP needs.",
+          "As a temporary workaround, a different network or a VPN may work."
+        ]
+      },
+      blocked_site_only: {
+        title: "Only our domain is unreachable",
+        desc: "Your internet and Cloudflare both work, but our domain does not respond. This points to a domain-level block (DNS or SNI filtering) or a rule applied to this site.",
+        badge: "Domain blocked",
+        next: [
+          "Confirm with another device on the same network.",
+          "Send this report to our support team; we will check DNS and CDN settings for the domain.",
+          "Try changing your DNS to 1.1.1.1 or 8.8.8.8 and test again."
+        ]
+      },
+      dns_issue: {
+        title: "The domain does not resolve correctly",
+        desc: "Public DNS resolvers returned no usable address for our domain. This is a DNS problem rather than a network block.",
+        badge: "DNS issue",
+        next: [
+          "Try changing your DNS to 1.1.1.1 or 8.8.8.8 and test again.",
+          "Send this report to our support team."
+        ]
+      },
+      network_down: {
+        title: "This network cannot reach the internet reliably",
+        desc: "Even general internet checks failed. The problem is with this connection (or a corporate proxy/firewall), not with our website.",
+        badge: "Network issue",
+        next: [
+          "Check whether other websites load on this connection.",
+          "Try mobile data to compare.",
+          "On a corporate network, a proxy or firewall may be blocking traffic."
+        ]
+      },
+      partial: {
+        title: "Mixed results",
+        desc: "Some checks passed and some failed. This can happen with intermittent filtering, a proxy, or a partial outage.",
+        badge: "Inconclusive",
+        next: [
+          "Run the test again.",
+          "Send this report to our support team."
+        ]
+      },
+      unknown: {
+        title: "Not enough information",
+        desc: "The test could not determine the cause. Please send the report to support.",
+        badge: "Unknown",
+        next: [
+          "Run the test again.",
+          "Send this report to our support team."
+        ]
+      }
+    },
+    zh: {
+      ok_reachable: {
+        title: "当前网络可以访问网站",
+        desc: "所有关键检查都通过了。如果之后仍然打不开，问题可能是间歇性的，或只在特定时段出现。",
+        badge: "可访问",
+        next: [
+          "如果之后再次打不开，请在故障发生时再运行一次。",
+          "如果问题持续，把这份报告发给我们。"
+        ]
+      },
+      blocked_cdn: {
+        title: "Cloudflare 在当前网络不可达",
+        desc: "你的网络本身正常，但承载我们网站的 Cloudflare 网络无法连接。这通常意味着你的 ISP 或网络在过滤 Cloudflare 的 IP 段，不是你的设备问题。",
+        badge: "CDN 被阻断",
+        next: [
+          "用手机热点（移动数据）再测一次做对比。",
+          "把这份报告发给我们，里面有你 ISP 需要的信息。",
+          "临时可以尝试更换网络或使用 VPN。"
+        ]
+      },
+      blocked_site_only: {
+        title: "只有我们的域名不可达",
+        desc: "你的网络和 Cloudflare 都正常，但我们的域名没有响应。这指向域名级封锁（DNS 或 SNI 过滤），或针对本站的规则。",
+        badge: "域名被阻断",
+        next: [
+          "用同一网络下的另一台设备确认。",
+          "把报告发给我们，我们会检查域名的 DNS 和 CDN 配置。",
+          "可以尝试把 DNS 改为 1.1.1.1 或 8.8.8.8 再测。"
+        ]
+      },
+      dns_issue: {
+        title: "域名解析异常",
+        desc: "公共 DNS 解析器没有返回可用地址。这更像 DNS 问题，而不是网络封锁。",
+        badge: "DNS 异常",
+        next: [
+          "尝试把 DNS 改为 1.1.1.1 或 8.8.8.8 再测。",
+          "把这份报告发给我们。"
+        ]
+      },
+      network_down: {
+        title: "当前网络无法稳定访问公网",
+        desc: "连通用网站检查也失败了。问题在这条网络（或公司代理/防火墙），不在我们的网站。",
+        badge: "网络异常",
+        next: [
+          "先确认其他网站是否也打不开。",
+          "用手机数据对比。",
+          "如果使用公司网络，可能是代理或防火墙限制。"
+        ]
+      },
+      partial: {
+        title: "结果不一致",
+        desc: "部分检查通过、部分失败。可能是间歇性过滤、代理，或部分节点故障。",
+        badge: "无法确定",
+        next: [
+          "再运行一次。",
+          "把这份报告发给我们。"
+        ]
+      },
+      unknown: {
+        title: "信息不足",
+        desc: "本次检测无法判断原因，请把报告发给我们。",
+        badge: "未知",
+        next: [
+          "再运行一次。",
+          "把这份报告发给我们。"
+        ]
+      }
+    }
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  Helpers
+   * ------------------------------------------------------------------ */
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  };
+
+  var lang = "en";
+  try {
+    var saved = localStorage.getItem("reach-lang");
+    if (saved === "zh" || saved === "en") lang = saved;
+    else if ((navigator.language || "").toLowerCase().indexOf("zh") === 0) lang = "zh";
+  } catch (e) { /* storage may be disabled */ }
+
+  function t(key, vars) {
+    var s = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+    if (vars) {
+      s = s.replace(/\{(\w+)\}/g, function (m, k) {
+        return vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : m;
+      });
+    }
+    return s;
+  }
+
+  function normalizeDomain(raw) {
+    if (!raw) return "";
+    return String(raw).trim().toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/\/.*$/, "")
+      .replace(/:\d+$/, "");
+  }
+
+  function isValidDomain(d) {
+    return /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(d);
+  }
+
+  var params = new URLSearchParams(location.search);
+  var domain = normalizeDomain(params.get("d") || params.get("domain") || CONFIG.domain);
+  var configured = isValidDomain(domain) && domain !== "example.com";
+
+  /* ------------------------------------------------------------------ *
+   *  State
+   * ------------------------------------------------------------------ */
+  var state = {
+    phase: "ready",
+    elapsedMs: 0,
+    meta: null,
+    dns: { cfA: null, cfAAAA: null, gA: null, gAAAA: null },
+    probes: { targetRoot: null, targetTrace: null, cfWww: null, oneOneOneOne: null, google: null },
+    verdict: null,
+    confidence: null,
+    reasons: []
+  };
+
+  var CHECK_ROWS = [
+    { id: "meta", label: "checkMeta" },
+    { id: "targetRoot", label: "checkTargetRoot" },
+    { id: "targetTrace", label: "checkTargetTrace" },
+    { id: "cfWww", label: "checkCfWww" },
+    { id: "oneOneOneOne", label: "checkOneOneOneOne" },
+    { id: "google", label: "checkGoogle" }
+  ];
+
+  /* ------------------------------------------------------------------ *
+   *  Network primitives
+   * ------------------------------------------------------------------ */
+  function timedFetch(url, opts, timeoutMs) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, timeoutMs);
+    var started = performance.now();
+    var options = Object.assign({ cache: "no-store", redirect: "follow", credentials: "omit" }, opts || {});
+    options.signal = ctrl.signal;
+    return fetch(url, options).then(function (res) {
+      return { ok: true, ms: Math.round(performance.now() - started), status: res.status, res: res };
+    }).catch(function (err) {
+      return {
+        ok: false,
+        ms: Math.round(performance.now() - started),
+        error: err && err.name === "AbortError" ? "timeout" : (err && err.message) || String(err)
+      };
+    }).then(function (r) {
+      clearTimeout(timer);
+      return r;
+    });
+  }
+
+  function dohJson(provider, name, type) {
+    var cfg;
+    if (provider === "cloudflare") {
+      cfg = {
+        url: "https://cloudflare-dns.com/dns-query?name=" + encodeURIComponent(name) +
+             "&type=" + type + "&ct=application/dns-json",
+        headers: { accept: "application/dns-json" }
+      };
+    } else {
+      cfg = {
+        url: "https://dns.google/resolve?name=" + encodeURIComponent(name) + "&type=" + type,
+        headers: {}
+      };
+    }
+    return timedFetch(cfg.url, { mode: "cors", headers: cfg.headers }, CONFIG.dnsTimeoutMs)
+      .then(function (r) {
+        if (!r.ok) return { ok: false, ms: r.ms, error: r.error };
+        return r.res.json().then(function (j) {
+          var wanted = type === "A" ? 1 : 28;
+          var answers = (j.Answer || []).filter(function (a) { return a.type === wanted; })
+                                         .map(function (a) { return a.data; });
+          return { ok: true, ms: r.ms, status: j.Status, answers: answers };
+        }).catch(function () {
+          return { ok: false, ms: r.ms, error: "bad-json" };
+        });
+      });
+  }
+
+  function fetchMeta() {
+    return timedFetch("https://speed.cloudflare.com/meta", { mode: "cors" }, CONFIG.metaTimeoutMs)
+      .then(function (r) {
+        if (!r.ok) return null;
+        return r.res.json().then(function (j) {
+          return {
+            ok: true, ms: r.ms, source: "Cloudflare",
+            data: {
+              ip: j.clientIp, asn: j.asn, org: j.asOrganization,
+              country: j.country, city: j.city, colo: j.colo, proto: j.httpProtocol
+            }
+          };
+        }).catch(function () { return null; });
+      })
+      .then(function (res) {
+        if (res) return res;
+        return timedFetch("https://ipinfo.io/json", { mode: "cors" }, CONFIG.metaTimeoutMs)
+          .then(function (r) {
+            if (!r.ok) return null;
+            return r.res.json().then(function (j) {
+              return {
+                ok: true, ms: r.ms, source: "ipinfo.io",
+                data: { ip: j.ip, asn: "", org: j.org, country: j.country, city: j.city, colo: "", proto: "" }
+              };
+            }).catch(function () { return null; });
+          });
+      })
+      .then(function (res) {
+        if (res) return res;
+        return timedFetch("https://api.ipify.org?format=json", { mode: "cors" }, CONFIG.metaTimeoutMs)
+          .then(function (r) {
+            if (!r.ok) return null;
+            return r.res.json().then(function (j) {
+              return { ok: true, ms: r.ms, source: "ipify.org", data: { ip: j.ip } };
+            }).catch(function () { return null; });
+          });
+      })
+      .then(function (res) {
+        return res || { ok: false, ms: 0, error: "all-failed" };
+      });
+  }
+
+  function buildProbeUrl(kind, rnd) {
+    var q = "?__probe=" + rnd;
+    switch (kind) {
+      case "targetRoot": return "https://" + domain + "/" + q;
+      case "targetTrace": return "https://" + domain + "/cdn-cgi/trace" + q;
+      case "cfWww": return "https://www.cloudflare.com/cdn-cgi/trace" + q;
+      case "oneOneOneOne": return "https://1.1.1.1/cdn-cgi/trace" + q;
+      case "google": return "https://www.google.com/generate_204" + q;
+    }
+    return "";
+  }
+
+  function runProbe(kind, rnd) {
+    return timedFetch(buildProbeUrl(kind, rnd), { mode: "no-cors" }, CONFIG.probeTimeoutMs);
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Run
+   * ------------------------------------------------------------------ */
+  function run() {
+    if (state.phase === "running" || !configured) return;
+    state = {
+      phase: "running", elapsedMs: 0,
+      meta: null,
+      dns: { cfA: null, cfAAAA: null, gA: null, gAAAA: null },
+      probes: { targetRoot: null, targetTrace: null, cfWww: null, oneOneOneOne: null, google: null },
+      verdict: null, confidence: null, reasons: []
+    };
+    renderAll();
+
+    var rnd = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    var started = performance.now();
+
+    Promise.all([
+      fetchMeta(),
+      dohJson("cloudflare", domain, "A"),
+      dohJson("cloudflare", domain, "AAAA"),
+      dohJson("google", domain, "A"),
+      dohJson("google", domain, "AAAA"),
+      runProbe("targetRoot", rnd),
+      runProbe("targetTrace", rnd),
+      runProbe("cfWww", rnd),
+      runProbe("oneOneOneOne", rnd),
+      runProbe("google", rnd)
+    ]).then(function (r) {
+      state.meta = r[0];
+      state.dns.cfA = r[1];
+      state.dns.cfAAAA = r[2];
+      state.dns.gA = r[3];
+      state.dns.gAAAA = r[4];
+      state.probes.targetRoot = r[5];
+      state.probes.targetTrace = r[6];
+      state.probes.cfWww = r[7];
+      state.probes.oneOneOneOne = r[8];
+      state.probes.google = r[9];
+      state.elapsedMs = Math.round(performance.now() - started);
+      computeVerdict();
+      state.phase = "done";
+      renderAll();
+    }).catch(function () {
+      state.elapsedMs = Math.round(performance.now() - started);
+      state.verdict = "unknown";
+      state.confidence = "low";
+      state.reasons = [];
+      state.phase = "done";
+      renderAll();
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Verdict
+   * ------------------------------------------------------------------ */
+  function isOk(r) { return !!(r && r.ok); }
+
+  function sameSet(a, b) {
+    if (a.length !== b.length) return false;
+    var s = Object.create(null);
+    a.forEach(function (x) { s[x] = true; });
+    return b.every(function (x) { return s[x]; });
+  }
+
+  function computeVerdict() {
+    var P = state.probes;
+    var targetOk = isOk(P.targetRoot) || isOk(P.targetTrace);
+    var cfWwwOk = isOk(P.cfWww);
+    var oneOk = isOk(P.oneOneOneOne);
+    var googleOk = isOk(P.google);
+    var metaOk = !!(state.meta && state.meta.ok);
+    // Only Cloudflare's own metadata endpoint proves Cloudflare is reachable;
+    // the ipinfo/ipify fallbacks say nothing about Cloudflare.
+    var metaCfOk = !!(state.meta && state.meta.ok && state.meta.source === "Cloudflare");
+    var cfCoreOk = cfWwwOk || metaCfOk;
+
+    var aCf = state.dns.cfA, aG = state.dns.gA;
+    var cfDohOk = !!(aCf && aCf.ok);
+    var gDohOk = !!(aG && aG.ok);
+    var nxAny = (cfDohOk && aCf.status === 3) || (gDohOk && aG.status === 3);
+    var answersCf = (aCf && aCf.answers) || [];
+    var answersG = (aG && aG.answers) || [];
+    var noAnswers = answersCf.length === 0 && answersG.length === 0;
+    var dnsDiff = answersCf.length > 0 && answersG.length > 0 && !sameSet(answersCf, answersG);
+
+    var code, confidence;
+    if (targetOk) {
+      code = "ok_reachable";
+      confidence = cfCoreOk ? "high" : "medium";
+    } else if (!googleOk) {
+      code = "network_down";
+      confidence = "high";
+    } else if (nxAny && noAnswers) {
+      code = "dns_issue";
+      confidence = "high";
+    } else if (cfCoreOk) {
+      code = "blocked_site_only";
+      confidence = (cfDohOk || gDohOk) ? "high" : "medium";
+    } else {
+      code = "blocked_cdn";
+      confidence = (googleOk && !cfWwwOk && !oneOk && !metaCfOk) ? "high" : "medium";
+    }
+
+    var reasons = [];
+    if (targetOk) {
+      reasons.push({ key: "r_target_ok" });
+      if (!isOk(P.targetRoot) || !isOk(P.targetTrace)) reasons.push({ key: "r_intermittent" });
+    } else if ((P.targetRoot && P.targetRoot.error === "timeout") ||
+               (P.targetTrace && P.targetTrace.error === "timeout")) {
+      reasons.push({ key: "r_target_timeout" });
+    } else {
+      reasons.push({ key: "r_target_fail" });
+    }
+
+    if (cfWwwOk || metaCfOk) reasons.push({ key: "r_cf_ok" });
+    else reasons.push({ key: "r_cf_fail" });
+    if (oneOk && !cfWwwOk && !metaCfOk) reasons.push({ key: "r_cf_prefix" });
+
+    if (googleOk) reasons.push({ key: "r_general_ok" });
+    else reasons.push({ key: "r_general_fail" });
+
+    if (nxAny && noAnswers) reasons.push({ key: "r_dns_nx" });
+    else if (dnsDiff) reasons.push({ key: "r_dns_diff" });
+    else if (answersCf.length || answersG.length) reasons.push({ key: "r_dns_ok" });
+    else if (!cfDohOk && !gDohOk) reasons.push({ key: "r_dns_fail" });
+
+    if (!cfDohOk && gDohOk) reasons.push({ key: "r_cf_doh_fail" });
+
+    state.verdict = code;
+    state.confidence = confidence;
+    state.reasons = reasons;
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Render
+   * ------------------------------------------------------------------ */
+  function classify(r) {
+    if (!r) return "skip";
+    if (r.ok) return "pass";
+    if (r.error === "timeout") return "timeout";
+    if (r.ms < 1500) return "fastfail";
+    return "fail";
+  }
+
+  function renderNetwork() {
+    var el = $("#networkGrid");
+    var m = state.meta;
+    if (!m || !m.ok) {
+      el.innerHTML = '<div class="kv"><span class="k">' + esc(t("metaStatus")) +
+        '</span><span class="v muted">' + esc(t("notTested")) + "</span></div>";
+      return;
+    }
+    var d = m.data || {};
+    var rows = [];
+    if (d.ip) rows.push([t("metaIp"), d.ip]);
+    if (d.asn || d.org) rows.push([t("metaAsn"), [d.asn ? "AS" + d.asn : "", d.org].filter(Boolean).join(" · ")]);
+    if (d.country || d.city) rows.push([t("metaCountry"), [d.city, d.country].filter(Boolean).join(", ")]);
+    if (d.colo) rows.push([t("metaColo"), d.colo]);
+    if (d.proto) rows.push([t("metaProto"), d.proto]);
+    rows.push([t("metaSource"), m.source || "—"]);
+    el.innerHTML = rows.map(function (kv) {
+      return '<div class="kv"><span class="k">' + esc(kv[0]) + '</span><span class="v">' + esc(kv[1]) + "</span></div>";
+    }).join("");
+  }
+
+  function probeBadge(c) {
+    if (c === "pass") return '<span class="badge good">' + esc(t("resultPass")) + "</span>";
+    if (c === "warn") return '<span class="badge warn">' + esc(t("resultWarn")) + "</span>";
+    if (c === "timeout") return '<span class="badge bad">' + esc(t("resultTimeout")) + "</span>";
+    if (c === "fastfail") return '<span class="badge bad">' + esc(t("resultFastFail")) + "</span>";
+    if (c === "fail") return '<span class="badge bad">' + esc(t("resultFail")) + "</span>";
+    return '<span class="badge idle">' + esc(t("resultSkip")) + "</span>";
+  }
+
+  function probeDetail(c) {
+    if (c === "pass") return t("probeDetailPass");
+    if (c === "warn") return t("probeDetailWarn");
+    if (c === "timeout") return t("probeDetailTimeout");
+    if (c === "fastfail") return t("probeDetailFastFail");
+    if (c === "fail") return t("probeDetailFail");
+    return "—";
+  }
+
+  // The meta row means "Cloudflare's own endpoint answered", so a successful
+  // ipinfo/ipify fallback is only partial evidence.
+  function metaClass(m) {
+    if (!m) return "skip";
+    if (m.ok && m.source === "Cloudflare") return "pass";
+    if (m.ok) return "warn";
+    if (m.error === "timeout") return "timeout";
+    return "fastfail";
+  }
+
+  function renderChecks() {
+    var el = $("#checksBody");
+    el.innerHTML = CHECK_ROWS.map(function (row) {
+      var c, detail;
+      if (row.id === "meta") {
+        c = metaClass(state.meta);
+        detail = c === "warn" ? t("metaVia", { source: state.meta.source }) : probeDetail(c);
+      } else {
+        c = classify(state.probes[row.id]);
+        detail = probeDetail(c);
+      }
+      var r = row.id === "meta" ? state.meta : state.probes[row.id];
+      var time = r && typeof r.ms === "number" ? t("ms", { n: r.ms }) : "—";
+      return "<tr><td>" + esc(t(row.label)) + "</td><td>" + probeBadge(c) +
+        '</td><td class="num">' + esc(time) + '</td><td class="muted">' + esc(detail) + "</td></tr>";
+    }).join("");
+  }
+
+  function dnsLine(typeKey, res) {
+    var body;
+    if (!res) {
+      body = '<span class="muted">' + esc(t("resultSkip")) + "</span>";
+    } else if (!res.ok) {
+      body = '<span class="badge bad">' + esc(t("dnsFailed")) + "</span>";
+    } else if (res.status === 3) {
+      body = '<span class="badge warn">' + esc(t("dnsNX")) + "</span>";
+    } else if (!res.answers || !res.answers.length) {
+      body = '<span class="muted">' + esc(t("dnsNoAnswer")) + "</span>";
+    } else {
+      body = res.answers.map(function (ip) {
+        return '<code class="ip">' + esc(ip) + "</code>";
+      }).join(" ");
+    }
+    return '<div class="dns-row"><span class="dns-type">' + esc(t(typeKey)) +
+      '</span><span class="dns-val">' + body + "</span></div>";
+  }
+
+  function dnsCard(title, a, aaaa) {
+    return '<div class="dns-card"><h4>' + esc(title) + "</h4>" +
+      dnsLine("dnsA", a) + dnsLine("dnsAAAA", aaaa) + "</div>";
+  }
+
+  function renderDns() {
+    var el = $("#dnsGrid");
+    el.innerHTML =
+      dnsCard(t("dnsCloudflare"), state.dns.cfA, state.dns.cfAAAA) +
+      dnsCard(t("dnsGoogle"), state.dns.gA, state.dns.gAAAA);
+  }
+
+  function badgeTone(code) {
+    if (code === "ok_reachable") return "good";
+    if (code === "blocked_cdn" || code === "blocked_site_only" || code === "network_down") return "bad";
+    if (code === "dns_issue") return "warn";
+    return "idle";
+  }
+
+  function iconTone(code) {
+    if (code === "ok_reachable") return "good";
+    if (code === "blocked_cdn" || code === "blocked_site_only" || code === "network_down") return "bad";
+    if (code === "dns_issue") return "warn";
+    return "idle";
+  }
+
+  function iconMarkup(tone) {
+    if (tone === "good") return "✓";
+    if (tone === "bad") return "!";
+    if (tone === "warn") return "?";
+    return "?";
+  }
+
+  function renderVerdict() {
+    var title = $("#verdictTitle");
+    var desc = $("#verdictDesc");
+    var meta = $("#verdictMeta");
+    var badge = $("#verdictBadge");
+    var icon = $("#statusIcon");
+    var reasonsCard = $("#reasonsCard");
+
+    if (state.phase === "running") {
+      title.textContent = t("statusRunning");
+      desc.textContent = t("runningHint");
+      meta.textContent = "";
+      badge.className = "badge idle";
+      badge.textContent = "…";
+      icon.className = "status-icon ready";
+      icon.innerHTML = '<span class="spin"></span>';
+      reasonsCard.hidden = true;
+      return;
+    }
+
+    if (state.phase === "ready") {
+      title.textContent = t("statusReady");
+      desc.textContent = t("readyDesc", { domain: domain });
+      meta.textContent = "";
+      badge.className = "badge idle";
+      badge.textContent = "—";
+      icon.className = "status-icon ready";
+      icon.textContent = "◎";
+      reasonsCard.hidden = true;
+      return;
+    }
+
+    var code = state.verdict || "unknown";
+    var v = (VERDICTS[lang] && VERDICTS[lang][code]) || VERDICTS.en[code] || VERDICTS.en.unknown;
+    var tone = iconTone(code);
+    title.textContent = v.title;
+    desc.textContent = v.desc;
+    meta.textContent = t("testedAt", { n: (state.elapsedMs / 1000).toFixed(1) });
+    badge.className = "badge " + badgeTone(code);
+    badge.textContent = v.badge;
+    icon.className = "status-icon " + tone;
+    icon.innerHTML = iconMarkup(tone);
+
+    var ul = $("#reasonsList");
+    ul.innerHTML = state.reasons.map(function (r) {
+      return "<li>" + esc(t(r.key, r.vars)) + "</li>";
+    }).join("");
+    var next = $("#nextList");
+    next.innerHTML = v.next.map(function (line) {
+      return "<li>" + esc(line) + "</li>";
+    }).join("");
+    reasonsCard.hidden = false;
+
+    var support = $("#supportLine");
+    if (CONFIG.supportEmail) {
+      support.hidden = false;
+      support.textContent = t("supportLine", { email: CONFIG.supportEmail });
+    } else {
+      support.hidden = true;
+    }
+  }
+
+  function renderAdvanced() {
+    var cmds = [
+      ":: Windows Command Prompt",
+      "nslookup " + domain,
+      "nslookup " + domain + " 1.1.1.1",
+      'curl.exe -v --connect-timeout 8 "https://' + domain + '/" -o NUL',
+      'curl.exe -v --connect-timeout 8 "https://' + domain + '/cdn-cgi/trace" -o NUL',
+      'curl.exe -v --connect-timeout 8 "https://1.1.1.1/cdn-cgi/trace" -o NUL',
+      "tracert " + domain
+    ].join("\n");
+    $("#cmds").textContent = cmds;
+  }
+
+  function updateButtons() {
+    var runBtn = $("#runBtn");
+    var copyBtn = $("#copyBtn");
+    var dlBtn = $("#dlBtn");
+    runBtn.disabled = state.phase === "running" || !configured;
+    runBtn.textContent = state.phase === "running" ? t("statusRunning")
+      : (state.phase === "done" ? t("rerun") : t("run"));
+    var done = state.phase === "done";
+    copyBtn.disabled = !done;
+    dlBtn.disabled = !done;
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    document.title = t("appTitle");
+    var nodes = document.querySelectorAll("[data-i18n]");
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].textContent = t(nodes[i].getAttribute("data-i18n"));
+    }
+    $("#langBtn").textContent = lang === "zh" ? "English" : "中文";
+    if (configured) {
+      $("#targetChip").innerHTML = t("targetLabel", { domain: "<b>" + esc(domain) + "</b>" });
+    } else {
+      $("#targetChip").textContent = "—";
+    }
+    $("#footerLine").textContent = t("footer", { version: CONFIG.version });
+    var banner = $("#configBanner");
+    if (!configured) {
+      banner.hidden = false;
+      banner.textContent = t("notConfigured");
+    } else {
+      banner.hidden = true;
+    }
+  }
+
+  function renderAll() {
+    renderNetwork();
+    renderChecks();
+    renderDns();
+    renderVerdict();
+    renderAdvanced();
+    updateButtons();
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Report / clipboard / download
+   * ------------------------------------------------------------------ */
+  function summarizeDns(r) {
+    if (!r) return null;
+    if (!r.ok) return { ok: false, error: r.error };
+    return { ok: true, status: r.status, answers: r.answers || [] };
+  }
+
+  function buildReport() {
+    var probes = {};
+    Object.keys(state.probes).forEach(function (k) {
+      var r = state.probes[k];
+      probes[k] = r ? { ok: r.ok, error: r.error || null, ms: r.ms } : null;
+    });
+    return {
+      tool: "website-reachability-diagnostic",
+      version: CONFIG.version,
+      generatedAt: new Date().toISOString(),
+      pageUrl: location.href,
+      target: domain,
+      userAgent: navigator.userAgent,
+      language: navigator.language,
+      network: state.meta && state.meta.ok ? state.meta.data : null,
+      dns: {
+        cloudflare_A: summarizeDns(state.dns.cfA),
+        cloudflare_AAAA: summarizeDns(state.dns.cfAAAA),
+        google_A: summarizeDns(state.dns.gA),
+        google_AAAA: summarizeDns(state.dns.gAAAA)
+      },
+      probes: probes,
+      verdict: state.verdict ? {
+        code: state.verdict,
+        confidence: state.confidence,
+        reasons: state.reasons.map(function (r) { return t(r.key, r.vars); })
+      } : null
+    };
+  }
+
+  function toast(msg) {
+    var el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.classList.remove("show"); }, 1800);
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy") ? resolve() : reject(new Error("execCommand failed"));
+      } catch (e) {
+        reject(e);
+      } finally {
+        document.body.removeChild(ta);
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Events / init
+   * ------------------------------------------------------------------ */
+  $("#runBtn").addEventListener("click", run);
+
+  $("#langBtn").addEventListener("click", function () {
+    lang = lang === "zh" ? "en" : "zh";
+    try { localStorage.setItem("reach-lang", lang); } catch (e) { /* ignore */ }
+    applyI18n();
+    renderAll();
+  });
+
+  $("#copyBtn").addEventListener("click", function () {
+    copyText(JSON.stringify(buildReport(), null, 2)).then(function () {
+      toast(t("copied"));
+    }).catch(function () {
+      toast(t("copyFailed"));
+    });
+  });
+
+  $("#dlBtn").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify(buildReport(), null, 2)], { type: "application/json" });
+    var a = document.createElement("a");
+    var stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    a.href = URL.createObjectURL(blob);
+    a.download = "reachability-" + domain + "-" + stamp + ".json";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      URL.revokeObjectURL(a.href);
+      document.body.removeChild(a);
+    }, 0);
+  });
+
+  $("#copyCmdsBtn").addEventListener("click", function () {
+    copyText($("#cmds").textContent).then(function () {
+      toast(t("copied"));
+    }).catch(function () {
+      toast(t("copyFailed"));
+    });
+  });
+
+  applyI18n();
+  renderAll();
+})();
+</script>
+</body>
+</html>
